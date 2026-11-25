@@ -377,7 +377,7 @@ def load_data(
         
 #####################################
 
-def merge(dataset: list[xr.DataArray], chunk_size=20_000) -> xr.DataArray:
+def merge(dataset: list[xr.DataArray]) -> xr.DataArray:
 
     """
     Merge a dataset composed of multiple contiguous data blocks into a
@@ -390,9 +390,6 @@ def merge(dataset: list[xr.DataArray], chunk_size=20_000) -> xr.DataArray:
     ----------
         dataset : list[xr.DataArray]
             List of DataArrays representing contiguous blocks of data.
-        chunk_size : int, optional
-            Number of time samples per chunk in the output DataArray.
-            Defaults to 20,000.
 
     Returns
     -------
@@ -401,47 +398,47 @@ def merge(dataset: list[xr.DataArray], chunk_size=20_000) -> xr.DataArray:
             blocks.
     """
 
-    def time_chunks(t0, t1, step, chunk_size):
-        # TIME CHUNK GENERATOR
+    def time_blocks(t0, t1, step, time_block_size):
+        # time blocks generator
         while t0 < t1:
-            t_end = min(t1+step, t0 + step * chunk_size)
+            t_end = min(t1+step, t0 + step * time_block_size)
             yield np.arange(t0, t_end, step, dtype="datetime64[ns]")
             t0 = t_end
     
     # Combining dataset and assigning NaN values for gaps
-    def build_chunk(t_chunk):
-        # slice through dataset for t_chunk time window
-        data_subsets = [ds.sel(time=slice(t_chunk[0], t_chunk[-1])) for ds in dataset]
+    def build_block(t_block):
+        # slice through dataset for t_block time window
+        data_subsets = [ds.sel(time=slice(t_block[0], t_block[-1])) for ds in dataset]
         overlap_subsets = [ds for ds in data_subsets if ds.time.size > 0] # non-empty slices
 
         if overlap_subsets:
-            merged = xr.concat(overlap_subsets, dim='time').reindex(time=t_chunk)
+            merged = xr.concat(overlap_subsets, dim='time').reindex(time=t_block)
         else:
             template = dataset[0].isel(time=0, drop=True)
             # build lazy nan chunk
             nan_lazy = da.full_like(template.data, fill_value=np.nan, dtype=np.float32)
-            nan_lazy_expanded = da.broadcast_to(nan_lazy, (len(t_chunk),) + template.shape)
+            nan_lazy_expanded = da.broadcast_to(nan_lazy, (len(t_block),) + template.shape)
             merged = xr.DataArray(nan_lazy_expanded, dims=('time',) + template.dims, 
-                                  coords={'time': t_chunk, **template.coords})
+                                  coords={'time': t_block, **template.coords})
         return merged
 
     # Determine the most common time chunk size
+    # to be used as the time_block_size reference
     chunks = []
     for ds in dataset:
-        chunks.extend(ds.chunksizes["time"])
-    chunk_size = Counter(chunks).most_common(1)[0][0]
-
+        chunks.extend(ds.chunksizes.get("time", ()))
+    time_block_size = Counter(chunks).most_common(1)[0][0] if chunks else 10_000 # default in case of numpy array
+    
     # Build continuous time array
     t0 = min(ds.time.values.min() for ds in dataset)
     t1 = max(ds.time.values.max() for ds in dataset)
     dt_ns = np.timedelta64(int(dataset[0].attrs['dt'] * 1e9), "ns")
 
     #Use time_chunk generator to avoid building the whole array at once
-    data = xr.concat((build_chunk(t_chunk) for t_chunk in time_chunks(t0, t1, dt_ns, chunk_size)), dim="time")
-
-    data = data.chunk({"time": chunk_size})
+    data = xr.concat((build_block(t_block) for t_block in time_blocks(t0, t1, dt_ns, time_block_size)), dim="time")
     
     return data
+
 
 def partition(
     dataset: xr.DataArray | list[xr.DataArray],

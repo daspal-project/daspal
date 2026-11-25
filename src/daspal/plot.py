@@ -20,7 +20,7 @@ import holoviews.operation.datashader as hd
 
 ###############################################################################
 
-def _font_scaling(ax, panel_size=4, fontsize=12):
+def _font_scaling(ax, panel_size, fontsize):
     """
     Font size defined by a figure subplot (panel) size read from ax.
     panel_size : reference subplot size in inches
@@ -39,7 +39,7 @@ def _font_scaling(ax, panel_size=4, fontsize=12):
     
     return fontsize * scale
 
-def _apply_fonts(ax, panel_size=4, fontsize=12, cbar=None):
+def _apply_fonts(ax, panel_size=4, fontsize=16, cbar=None):
     """
     Apply consistent typography to an axis and optional colorbar.
     """
@@ -48,10 +48,10 @@ def _apply_fonts(ax, panel_size=4, fontsize=12, cbar=None):
     
     # titles and labels fonts
     if ax.title:
-        ax.title.set_fontsize(1.2 * font)
+        ax.title.set_fontsize(1.1*font)
 
-    ax.xaxis.label.set_fontsize(1.2 * font)
-    ax.yaxis.label.set_fontsize(1.2 * font)
+    ax.xaxis.label.set_fontsize(font)
+    ax.yaxis.label.set_fontsize(font)
 
     # ticks fonts
     ax.tick_params(axis='both', which='major', labelsize=font)
@@ -67,17 +67,17 @@ def _apply_fonts(ax, panel_size=4, fontsize=12, cbar=None):
         for txt in leg.get_texts():
             txt.set_fontsize(font)
         if leg.get_title():
-            leg.get_title().set_fontsize(1.1 * font)
+            leg.get_title().set_fontsize(font)
 
     # colorbar fonts
     if cbar is not None:
         cbar.ax.tick_params(labelsize=font)
 
         if cbar.orientation == "vertical":
-            cbar.ax.yaxis.label.set_fontsize(1.2 * font)
+            cbar.ax.yaxis.label.set_fontsize(font)
             cbar.ax.yaxis.get_offset_text().set_fontsize(font)
         else:
-            cbar.ax.xaxis.label.set_fontsize(1.2 * font)
+            cbar.ax.xaxis.label.set_fontsize(font)
             cbar.ax.xaxis.get_offset_text().set_fontsize(font)
 
 ###############################################################################
