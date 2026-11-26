@@ -1,0 +1,27 @@
+# This CITATION.cff file was generated with cffinit.
+# Visit https://bit.ly/cffinit to generate yours today!
+
+cff-version: 1.2.0
+title: daspal
+message: >-
+  If you use this software, please cite it using the
+  metadata from this file.
+type: software
+authors:
+  - given-names: Florian
+    family-names: Le Pape
+    email: Florian.Le.Pape@ifremer.fr
+    orcid: 'https://orcid.org/0000-0002-7608-017X'
+    affiliation: 'Geo-Ocean, UMR6538 CNRS-IFREMER-UBO, Plouzané, France'
+  - family-names: Caër
+    given-names: Gwenaël
+    affiliation: 'Ifremer, Plouzané, France'
+    orcid: 'https://orcid.org/0009-0003-2920-535X'
+    email: gwenael.caer@data-terra.org
+identifiers:
+  - type: doi
+    value: 10.12770/e751949b-f5f6-411d-97f7-d32aad9dd7ee
+    description: DOI for all versions of daspal
+repository-code: 'https://github.com/daspal-project/daspal'
+url: 'https://daspal.readthedocs.io/'
+license: GPL-3.0-or-later
