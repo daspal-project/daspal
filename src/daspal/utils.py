@@ -109,7 +109,7 @@ def process_times(
     times: list[tuple[datetime.datetime, datetime.datetime]],
     process_func: Callable,
     batch_size: int = 1,
-    max_tasks: int = 50000,
+    max_tasks: int = 15_000,
     **kwargs
 ) -> list:
 
@@ -135,7 +135,7 @@ def process_times(
             processing. Default is 1.
 
         max_tasks : int
-            Maximum allowed number of Dask tasks per batch. Default is 50000.
+            Maximum allowed number of Dask tasks per batch. Default is 15_000.
 
         **kwargs : dict
             Additional keyword arguments passed to `process_func`.
@@ -153,10 +153,11 @@ def process_times(
         - Computation is triggered per batch.
         - Each output object is annotated with a `dt` attribute corresponding
           to the duration of one time window.
+    
+    To also add a memory constraint
+    
     """
 
-    client = get_client()
-    
     outputs = None
     i=0
     while i < len(times):
@@ -202,8 +203,7 @@ def correct_dt(xarr, true_dt, start, end):
     created following a bug on optodas processing tree where
     time decimation was not taken into account for the dt
     recording in the metadata
-    
-    to be used without sepcifying start and end in load_data
+
     """
 
     xarr.attrs['dt'] = true_dt
