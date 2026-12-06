@@ -788,7 +788,10 @@ def rms(
 
 def psd(
     xarr: xr.DataArray,
-    win: float | None = None,
+    win: int | None = None,
+    noverlap=None, 
+    taper_window='hann',
+    detrend='constant'
 ) -> xr.DataArray:
 
     """
@@ -803,9 +806,10 @@ def psd(
         xarr : xr.DataArray
             Input DAS DataArray with ``time`` and ``distance`` dimensions.
 
-        win : float, default=None
-            Window length used for the Welch PSD calculation. If ``None``, the
-            full time series is used.
+        win : int, default=None
+            Window length in samples used for the Welch PSD calculation. 
+            If ``None``, the full time series is used.
+        
 
     Returns
     -------
@@ -819,14 +823,17 @@ def psd(
         win = xarr.sizes['time']
 
     # welch function wrapper
-    def _welch(block, fs, win):
-        frequency, spec = sps.welch(block, fs, nperseg=win, axis=-1)
+    def _welch(block, fs, win, noverlap, taper_window, detrend):
+        _, spec = sps.welch(block, fs, window=taper_window, nperseg=win,
+                            noverlap=noverlap, detrend=detrend, axis=-1)
         return spec
 
     if isinstance(xarr.data, da.Array):
         # rechunk along time
-        axis = xarr.dims.index('time')
-        xarr = tasks.rechunk_along_axis(xarr, axis=axis)
+        if xarr.ndim == 1:
+            xarr = xarr.chunk({'time': -1})
+        else:
+            xarr = tasks.rechunk_along_axis(xarr, axis=xarr.get_axis_num('time'))
 
     # define the new frequency coord 
     nperseg = win if win is not None else len(xarr.time)
@@ -836,7 +843,10 @@ def psd(
     psd_array = xr.apply_ufunc(
         _welch,
         xarr,
-        kwargs=dict(fs=fs, win=win),
+        kwargs=dict(fs=fs, win=win, 
+                    noverlap=noverlap, 
+                    taper_window=taper_window,
+                    detrend=detrend),
         input_core_dims=[['time']],
         output_core_dims=[['frequency']],
         dask='parallelized',               
