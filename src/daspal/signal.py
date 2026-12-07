@@ -720,8 +720,11 @@ def fk_filt(
         F = da.from_array(frequency.values.astype(real_dtype), chunks=freq_chunks)
         K = da.from_array(k.values.astype(real_dtype), chunks=k_chunks)
 
-        F = F[:, None]  # (n_freq, 1)
-        K = K[None, :]  # (1, n_k)
+        #F = F[:, None]  # (n_freq, 1)
+        #K = K[None, :]  # (1, n_k)
+        F = F[None, :]  # (1, n_freq)
+        K = K[:, None]  # (n_k, 1)
+        
         K = da.where(K == 0, np.nan, K)  # avoid division by zero warning
 
         C = F / K  # create C from K and F leading to C being chunked as arr
@@ -735,7 +738,8 @@ def fk_filt(
 
     else:
         # Define velocity grid
-        K,F = np.meshgrid(k,frequency)
+        #K,F = np.meshgrid(k,frequency)
+        F, K = np.meshgrid(frequency, k)
         K = np.where(K == 0, np.nan, K)  # avoid division by zero warning
         C = F / K
         
