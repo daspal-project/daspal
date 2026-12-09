@@ -422,6 +422,9 @@ def merge(dataset: list[xr.DataArray]) -> xr.DataArray:
                                   coords={'time': t_block, **template.coords})
         return merged
 
+    if not dataset:
+        raise ValueError("Dataset is empty")
+    
     # Determine the most common time chunk size
     # to be used as the time_block_size reference
     chunks = []

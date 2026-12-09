@@ -6,14 +6,7 @@ import numpy as np
 import datetime
 from daspal.core import adjust_metadata
 
-import daspal.dask_utils.tasks as tasks
-
-from dask import compute
-from dask.distributed import get_client
-
-from daspal._logger import logger
-
-from typing import Iterator, Callable
+from typing import Iterator
 
 #############################################################################
 ######################## extract time windows ###############################
@@ -100,100 +93,6 @@ def create_day_windows(
                     +datetime.timedelta(days=1), end)
         yield start_, end_
         start_ = end_
-
-
-#############################################################################
-######################## process time windows ###############################
-
-def process_times(
-    times: list[tuple[datetime.datetime, datetime.datetime]],
-    process_func: Callable,
-    batch_size: int = 1,
-    max_tasks: int = 15_000,
-    **kwargs
-) -> list:
-
-    """
-    Processes a sequence of time windows in adaptive batches using a user-defined function.
-
-    The function splits `times` into batches of time windows, applies `process_func`
-    to each batch, dynamically adjusts batch size based on computational cost
-    (via Dask task graph estimation), and aggregates the results.
-
-    Parameters
-    ----------
-        times : list of tuple of datetime
-            List of time window intervals. Each tuple contains
-            (start_time, end_time).
-
-        process_func : callable
-            Function applied to each batch of time windows. Must accept a list
-            of time windows as its first argument and return Dask-lazy results.
-
-        batch_size : int
-            Initial number of time windows per batch. Dynamically updated during
-            processing. Default is 1.
-
-        max_tasks : int
-            Maximum allowed number of Dask tasks per batch. Default is 15_000.
-
-        **kwargs : dict
-            Additional keyword arguments passed to `process_func`.
-
-    Returns
-    -------
-        list
-            Aggregated results from all batches. Each inner list corresponds to one
-            output stream from `process_func`, containing computed results across
-            all processed batches.
-
-    Notes
-    -----
-        - Batch size is dynamically adjusted using Dask task graph estimation.
-        - Computation is triggered per batch.
-        - Each output object is annotated with a `dt` attribute corresponding
-          to the duration of one time window.
-    
-    To also add a memory constraint
-    
-    """
-
-    outputs = None
-    i=0
-    while i < len(times):
-        batch = times[i : i + batch_size]
-        print(
-            f"Processing batch: "
-            f"{batch[0][0]:%Y-%m-%d %H:%M:%S} -> "
-            f"{batch[-1][1]:%Y-%m-%d %H:%M:%S}"
-        )
-        logger.info(f"batch_size={len(batch)}")
-
-        # apply function to batch
-        results = process_func(batch, **kwargs)
-
-        # optimize windowing lazy processing
-        batch_size = tasks.opt_process(results, batch_size, max_tasks = max_tasks)
-
-        # compute all lazy values for this batch
-        results = compute(*results)
-
-        ## initiate output lists based on number of results
-        if outputs is None:
-            outputs = [[] for _ in results]
-
-        # update dt attrs and dynamically store data in datasets
-        for data, store in zip(results, outputs):
-            data.attrs["dt"] = (times[0][1] - times[0][0]).total_seconds()
-            store.append(data)
-            
-        i += len(batch)  # update i based on the last batch size
-
-    return outputs
-
-#######################################################################################
-
-#def process_distances(...)
 
 #############################################################################
 

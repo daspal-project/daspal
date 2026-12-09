@@ -4,9 +4,9 @@ Library for setting up log messages
 
 import logging
 
-#def set_logger(level='warning'):
+def set_logger(level='warning'):
 #def set_logger(level='info'):    
-def set_logger(level=None):
+#def set_logger(level=None):
     """
     Returns the daspal logger.
     

@@ -78,21 +78,20 @@ def opt_read(fnames, file_size, size_read_per_file):
 
 #####################################
 
-def opt_process(results, batch_size, max_tasks = 20_000):
+def opt_process(result, batch_size, max_tasks = 20_000):
     """
     Dynamically adjust batch size (e.g. number of time windows to be processed)
     based on Dask task count and worker memory usage.
 
-    This function estimates the number of tasks associated with a batch by combining
-    the Dask task graphs of all provided results, then scales the batch size
-    so that the total number of tasks per batch does not exceed `max_tasks`.
+    This function estimates the number of tasks associated with a batch leading to result,
+    then scales the batch size so that the total number of tasks per batch does not exceed `max_tasks`.
     It also look at the most heavily used worker to scale the bacth_size based on memory usage.
     Either the task count cap or memory cap based on available worker memory set the next batch size.
 
     Parameters
     ----------
-    results : list
-        List of Dask-backed objects representing the current batch outputs
+    result : xarray.DataArray
+        Dask-backed DataArray representing the current batch output.
     batch_size : int
         Current number of time windows per batch
     max_tasks : int, optional
@@ -116,20 +115,16 @@ def opt_process(results, batch_size, max_tasks = 20_000):
         client = None
 
     #### Estimate tasks
-    # combine all task graphs from the results and count the unique tasks
-    graphs = {}
-
-    for result in results or []: # handles results begind None
-        if result is None:
-            continue
-
-        if hasattr(result, "__dask_graph__"): # check if the object supports Dask graphs
-            graph = result.__dask_graph__() # get the object's task graph
-            if graph is not None:
-                graphs.update(graph)
-
-    tasks = len(graphs)
+    # Collect task graph
+    if isinstance(result, (tuple, list)):
+        tasks = sum(len(item.__dask_graph__())
+                    for item in result if hasattr(item, "__dask_graph__") and item.__dask_graph__() is not None
+                    )
+    else:
+        graphs = result.__dask_graph__() if result is not None and hasattr(result, "__dask_graph__") else {}
+        tasks = len(graphs) if graphs is not None else 0
     
+    logger.warning(f"tasks: {tasks}")               
     if tasks == 0:
         return batch_size
 
