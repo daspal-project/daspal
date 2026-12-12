@@ -1,5 +1,6 @@
 
 from dask.distributed import Client, get_client
+from dask import optimize
 import numpy as np
 import xarray as xr
 
@@ -75,86 +76,6 @@ def opt_read(fnames, file_size, size_read_per_file):
     )
     
     return files_batches
-
-#####################################
-
-def opt_process(result, batch_size, max_tasks = 20_000):
-    """
-    Dynamically adjust batch size (e.g. number of time windows to be processed)
-    based on Dask task count and worker memory usage.
-
-    This function estimates the number of tasks associated with a batch leading to result,
-    then scales the batch size so that the total number of tasks per batch does not exceed `max_tasks`.
-    It also look at the most heavily used worker to scale the bacth_size based on memory usage.
-    Either the task count cap or memory cap based on available worker memory set the next batch size.
-
-    Parameters
-    ----------
-    result : xarray.DataArray
-        Dask-backed DataArray representing the current batch output.
-    batch_size : int
-        Current number of time windows per batch
-    max_tasks : int, optional
-        Maximum allowed number of Dask tasks per batch
-
-    Returns
-    -------
-    int
-        Updated batch size for the next iteration.
-
-    Note
-    ----
-        This function is used within the function `utils.process_times`
-        in order to optimize data processing over large time windows
-        
-    """
-
-    try:
-        client = get_client()
-    except ValueError:
-        client = None
-
-    #### Estimate tasks
-    # Collect task graph
-    if isinstance(result, (tuple, list)):
-        tasks = sum(len(item.__dask_graph__())
-                    for item in result if hasattr(item, "__dask_graph__") and item.__dask_graph__() is not None
-                    )
-    else:
-        graphs = result.__dask_graph__() if result is not None and hasattr(result, "__dask_graph__") else {}
-        tasks = len(graphs) if graphs is not None else 0
-    
-    logger.warning(f"tasks: {tasks}")               
-    if tasks == 0:
-        return batch_size
-
-    # updating batch size dynamically based on cost per single time window
-    tasks_per_win = tasks / batch_size
-    n_by_task = int(max_tasks / tasks_per_win)
-
-    #### Estimate memory
-    n_by_mem = batch_size  # fallback if client is None
-
-    # estimate the max memory a worker takes from a batch
-    if client is not None:
-        workers_info = client.scheduler_info()["workers"]
-
-        # most heavily used worker
-        worker = max(
-            workers_info.values(),
-            key=lambda w: w["metrics"]["memory"]
-        )
-        worker_ram = worker["memory_limit"] / 1024**2  # MB
-        worker_used_ram = worker["metrics"]["memory"] / 1024**2  # MB
-
-        mem_per_win = worker_used_ram / batch_size
-        n_by_mem = int(worker_ram * 0.6 / mem_per_win)
-
-    # define next batch size based either on tasks cap or workers memory cap
-    next_batch_size = max(1, min(n_by_task, n_by_mem))
-
-    return next_batch_size
-
 
 #####################################
 
